@@ -1,11 +1,11 @@
 package handlers
 
 import (
+	"1lab/database"
 	"database/sql"
+	"fmt"
 	"net/http"
 	"strings"
-
-	"1lab/database"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -53,4 +53,47 @@ func Register(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{"message": "Пользователь успешно зарегистрирован!"})
+}
+
+func checkPasswordHash(password, hash string) bool {
+	err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(password))
+	return err == nil
+}
+
+// Login обрабатывает вход пользователя и устанавливает куки
+func Login(c *gin.Context) {
+	username := strings.TrimSpace(c.PostForm("username"))
+	password := c.PostForm("password")
+
+	var id int
+	var hashedPassword, role string
+
+	// Ищем пользователя в БД
+	err := database.DB.QueryRow("SELECT id, password, role FROM users WHERE username = ?", username).Scan(&id, &hashedPassword, &role)
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Неверный логин или пароль"})
+		return
+	}
+
+	// Сверяем пароль
+	if !checkPasswordHash(password, hashedPassword) {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Неверный логин или пароль"})
+		return
+	}
+
+	// Устанавливаем куки на 24 часа (86400 секунд)
+	// Формат значения: "id:role" (например, "1:client" или "2:admin")
+	cookieValue := fmt.Sprintf("%d:%s", id, role)
+	c.SetCookie("session_user", cookieValue, 86400, "/", "localhost", false, true)
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Вход выполнен успешно!",
+		"role":    role,
+	})
+}
+
+// Logout удаляет куки сессии
+func Logout(c *gin.Context) {
+	c.SetCookie("session_user", "", -1, "/", "localhost", false, true)
+	c.JSON(http.StatusOK, gin.H{"message": "Вы вышли из системы"})
 }
