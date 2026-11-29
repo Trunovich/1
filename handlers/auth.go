@@ -97,3 +97,73 @@ func Logout(c *gin.Context) {
 	c.SetCookie("session_user", "", -1, "/", "localhost", false, true)
 	c.JSON(http.StatusOK, gin.H{"message": "Вы вышли из системы"})
 }
+
+// UpdateProfile обновляет логин и/или пароль после подтверждения текущим паролем
+func UpdateProfile(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Необходима авторизация"})
+		return
+	}
+
+	currentPassword := c.PostForm("current_password")
+	newUsername := strings.TrimSpace(c.PostForm("new_username"))
+	newPassword := c.PostForm("new_password")
+
+	if currentPassword == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Введите текущий пароль для подтверждения"})
+		return
+	}
+
+	// 1. Получаем текущие данные пользователя из БД
+	var dbUsername, dbHash string
+	err := database.DB.QueryRow("SELECT username, password FROM users WHERE id = ?", userID).Scan(&dbUsername, &dbHash)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Пользователь не найден"})
+		return
+	}
+
+	// 2. Сверяем введенный текущий пароль с хэшем в базе
+	if !checkPasswordHash(currentPassword, dbHash) {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Неверный текущий пароль"})
+		return
+	}
+
+	// 3. Проверяем и обновляем логин, если он изменился
+	finalUsername := dbUsername
+	if newUsername != "" && newUsername != dbUsername {
+		var existingID int
+		err := database.DB.QueryRow("SELECT id FROM users WHERE username = ? AND id != ?", newUsername, userID).Scan(&existingID)
+		if err == nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Этот логин уже занят"})
+			return
+		} else if err != sql.ErrNoRows {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки логина"})
+			return
+		}
+		finalUsername = newUsername
+	}
+
+	// 4. Хэшируем новый пароль, если он указан
+	finalHash := dbHash
+	if newPassword != "" {
+		if len(newPassword) < 4 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Новый пароль должен быть от 4 символов"})
+			return
+		}
+		finalHash, err = hashPassword(newPassword)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка шифрования нового пароля"})
+			return
+		}
+	}
+
+	// 5. Сохраняем изменения в БД
+	_, err = database.DB.Exec("UPDATE users SET username = ?, password = ? WHERE id = ?", finalUsername, finalHash, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось обновить профиль"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Данные профиля успешно обновлены!"})
+}

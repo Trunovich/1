@@ -186,3 +186,7 @@ func DeleteSupply(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "Расходник удален"})
 }
+
+func ShowAdminPage(c *gin.Context) {
+	c.String(http.StatusOK, "Админ-панель в разработке")
+}

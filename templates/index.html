@@ -11,6 +11,10 @@
         .price { font-weight: bold; color: #2c7a7b; font-size: 1.1em; }
         button { background: #2b6cb0; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
         button:hover { background: #2c5282; }
+        .basket { background: #f7fafc; border: 2px solid #cbd5e0; border-radius: 8px; padding: 20px; margin-top: 30px; }
+        .basket-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
+        .btn-danger { background: #e53e3e; padding: 4px 8px; font-size: 0.85em; }
+        .btn-success { background: #38a169; font-size: 1.1em; padding: 10px 20px; margin-top: 15px; }
     </style>
 </head>
 <body>
@@ -19,7 +23,8 @@
     <h1>🎣 Рыболовный клуб</h1>
     <div>
         {{ if .IsLoggedIn }}
-            <span>Вы вошли ({{ .UserRole }})</span>
+            <span>Аккаунт: <strong>{{ .Username }}</strong> ({{ .UserRole }})</span>
+            | <a href="/profile">Личный кабинет</a>
             {{ if eq .UserRole "admin" }}
                 | <a href="/admin">Админ-панель</a>
             {{ end }}
@@ -37,7 +42,9 @@
         <h3>{{ .Name }}</h3>
         <p>{{ .Description }}</p>
         <p class="price">{{ .Price }} ₽ / путевка</p>
-        <button onclick="selectLocation({{ .ID }}, '{{ .Name }}', {{ .Price }})">Выбрать водоем</button>
+        <button data-id="{{ .ID }}" data-name="{{ .Name }}" data-price="{{ .Price }}" onclick="selectLocation(this)">
+            Выбрать водоем
+        </button>
     </div>
     {{ else }}
     <p>Водоемы пока не добавлены администратором.</p>
@@ -51,20 +58,118 @@
         <h3>{{ .Name }}</h3>
         <p>В наличии: {{ .Stock }} шт.</p>
         <p class="price">{{ .Price }} ₽</p>
-        <button onclick="addSupply({{ .ID }}, '{{ .Name }}', {{ .Price }}, {{ .Stock }})">Добавить в корзину</button>
+        <button data-id="{{ .ID }}" data-name="{{ .Name }}" data-price="{{ .Price }}" data-stock="{{ .Stock }}" onclick="addSupply(this)">
+            Добавить в корзину
+        </button>
     </div>
     {{ else }}
     <p>Расходников пока нет в наличии.</p>
     {{ end }}
 </div>
 
+<div class="basket">
+    <h2>🛒 Ваша путевка (Корзина)</h2>
+    <div id="basketContent">Пусто. Выберите водоем для начала оформления.</div>
+    <h3 id="totalPrice">Итого: 0 ₽</h3>
+    <button class="btn-success" onclick="checkout()">Оформить путевку</button>
+</div>
+
 <script>
+    let basket = {
+        location: null,
+        supplies: []
+    };
+
+    function selectLocation(btn) {
+        basket.location = {
+            id: parseInt(btn.dataset.id),
+            name: btn.dataset.name,
+            price: parseFloat(btn.dataset.price)
+        };
+        renderBasket();
+    }
+
+    function addSupply(btn) {
+        const id = parseInt(btn.dataset.id);
+        const name = btn.dataset.name;
+        const price = parseFloat(btn.dataset.price);
+        const stock = parseInt(btn.dataset.stock);
+
+        const existing = basket.supplies.find(item => item.id === id);
+        if (existing) {
+            if (existing.quantity < stock) {
+                existing.quantity++;
+            } else {
+                alert('Больше нет на складе (максимум ' + stock + ' шт.)');
+            }
+        } else {
+            basket.supplies.push({ id, name, price, quantity: 1, stock });
+        }
+        renderBasket();
+    }
+
+    function removeSupply(id) {
+        basket.supplies = basket.supplies.filter(item => item.id !== id);
+        renderBasket();
+    }
+
+    function renderBasket() {
+        const container = document.getElementById('basketContent');
+        let html = '';
+        let total = 0;
+
+        if (basket.location) {
+            html += `<div class="basket-item">
+                <span><strong>Водоем:</strong> ${basket.location.name}</span>
+                <span>${basket.location.price} ₽</span>
+            </div>`;
+            total += basket.location.price;
+        } else {
+            html += `<p style="color: #e53e3e;">⚠️ Водоем не выбран (обязательно для путевки)</p>`;
+        }
+
+        basket.supplies.forEach(item => {
+            const sum = item.price * item.quantity;
+            total += sum;
+            html += `<div class="basket-item">
+                <span>${item.name} × ${item.quantity} шт.</span>
+                <span>${sum} ₽ <button class="btn-danger" onclick="removeSupply(${item.id})">✕</button></span>
+            </div>`;
+        });
+
+        container.innerHTML = html;
+        document.getElementById('totalPrice').innerText = `Итого: ${total} ₽`;
+    }
+
     function logout() {
         fetch('/logout', { method: 'POST' }).then(() => window.location.reload());
     }
-    // Заглушки для Шага 8 (Корзина)
-    function selectLocation(id, name, price) { alert('Выбран водоем: ' + name); }
-    function addSupply(id, name, price, stock) { alert('Добавлено: ' + name); }
+
+    async function checkout() {
+        if (!basket.location) {
+            alert('Сначала выберите водоем!');
+            return;
+        }
+
+        const payload = {
+            location_id: basket.location.id,
+            supplies: basket.supplies.map(s => ({ id: s.id, quantity: s.quantity }))
+        };
+
+        const res = await fetch('/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+            alert(data.message + ' Номер путевки: №' + data.booking_id);
+            window.location.reload();
+        } else {
+            alert('Ошибка: ' + (data.error || 'Не удалось оформить заказ'));
+        }
+    }
 </script>
 
 </body>
