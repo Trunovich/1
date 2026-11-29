@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log"
 
+	"golang.org/x/crypto/bcrypt"
 	_ "modernc.org/sqlite"
 )
 
@@ -27,6 +28,7 @@ func InitDB() {
 	}
 
 	createTables()
+	seedAdmin()
 }
 
 func createTables() {
@@ -79,4 +81,21 @@ func createTables() {
 		}
 	}
 	log.Println("База данных и таблицы успешно инициализированы!")
+}
+
+func seedAdmin() {
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte("admin123"), 14) // будет в коде, но на практике так не делается
+	if err != nil {
+		log.Printf("Ошибка хэширования пароля админа: %v", err)
+		return
+	}
+
+	_, err = DB.Exec(
+		"INSERT OR IGNORE INTO users (username, password, role) VALUES (?, ?, 'admin')",
+		"admin",
+		string(hashedPassword),
+	)
+	if err != nil {
+		log.Printf("Ошибка создания админа: %v", err)
+	}
 }

@@ -4,7 +4,6 @@ import (
 	"1lab/database"
 	"1lab/handlers"
 	"1lab/middleware"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -24,9 +23,16 @@ func main() {
 	adminGroup := r.Group("/admin")
 	adminGroup.Use(middleware.AuthRequired(), middleware.AdminRequired())
 	{
-		adminGroup.GET("/test", func(c *gin.Context) {
-			c.JSON(http.StatusOK, gin.H{"message": "Добро пожаловать в панель администратора!"})
-		})
+		// CRUD для водоемов (Locations)
+		adminGroup.GET("/locations", handlers.GetLocations)
+		adminGroup.POST("/locations", handlers.CreateLocation)
+		adminGroup.PUT("/locations/:id", handlers.UpdateLocation)
+		adminGroup.DELETE("/locations/:id", handlers.DeleteLocation)
+
+		adminGroup.GET("/supplies", handlers.GetSupplies)
+		adminGroup.POST("/supplies", handlers.CreateSupply)
+		adminGroup.PUT("/supplies/:id", handlers.UpdateSupply)
+		adminGroup.DELETE("/supplies/:id", handlers.DeleteSupply)
 	}
 
 	r.Run(":8080")
