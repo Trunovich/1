@@ -41,7 +41,7 @@ func getCurrentUser(c *gin.Context) (isLoggedIn bool, userID string, username st
 		return false, "", "", "", ""
 	}
 
-	userID = parts
+	userID = parts[0]
 	err = database.DB.QueryRow("SELECT username, role, COALESCE(avatar, '') FROM users WHERE id = ?", userID).Scan(&username, &role, &avatar)
 	if err != nil {
 		return false, "", "", "", ""
