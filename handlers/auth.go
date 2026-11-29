@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/bcrypt"
@@ -166,4 +168,58 @@ func UpdateProfile(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Данные профиля успешно обновлены!"})
+}
+
+// UploadAvatar загружает фото профиля в папку uploads и сохраняет путь в БД
+func UploadAvatar(c *gin.Context) {
+	userID, exists := c.Get("user_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "Необходима авторизация"})
+		return
+	}
+
+	// Достаем файл из поля формы с именем "avatar"
+	file, err := c.FormFile("avatar")
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Файл не выбран или поврежден"})
+		return
+	}
+
+	// Проверяем расширение файла
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if ext != ".jpg" && ext != ".jpeg" && ext != ".png" && ext != ".webp" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Разрешены только картинки (JPG, PNG, WEBP)"})
+		return
+	}
+
+	// Узнаем текущее имя пользователя из БД, чтобы назвать файл его именем
+	var username string
+	err = database.DB.QueryRow("SELECT username FROM users WHERE id = ?", userID).Scan(&username)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Пользователь не найден"})
+		return
+	}
+
+	// Формируем имя файла: имяпрофиля_меткавремени.расширение (например: fisher1_1732912345.png)
+	filename := fmt.Sprintf("%s_%d%s", username, time.Now().Unix(), ext)
+	savePath := filepath.Join("uploads", filename)
+
+	// Сохраняем физический файл в папку uploads
+	if err := c.SaveUploadedFile(file, savePath); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить файл на сервере"})
+		return
+	}
+
+	// Записываем веб-путь (/uploads/имяфайла) в базу данных
+	dbPath := "/uploads/" + filename
+	_, err = database.DB.Exec("UPDATE users SET avatar = ? WHERE id = ?", dbPath, userID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось обновить путь к аватару в БД"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Фото профиля успешно обновлено!",
+		"avatar":  dbPath,
+	})
 }

@@ -188,5 +188,48 @@ func DeleteSupply(c *gin.Context) {
 }
 
 func ShowAdminPage(c *gin.Context) {
-	c.String(http.StatusOK, "Админ-панель в разработке")
+	// Получаем водоемы
+	locRows, err := database.DB.Query("SELECT id, name, description, price FROM locations")
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка загрузки водоемов")
+		return
+	}
+	defer locRows.Close()
+
+	var locations []models.Location
+	for locRows.Next() {
+		var l models.Location
+		if err := locRows.Scan(&l.ID, &l.Name, &l.Description, &l.Price); err == nil {
+			locations = append(locations, l)
+		}
+	}
+	if err := locRows.Err(); err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка чтения водоемов")
+		return
+	}
+
+	// Получаем расходники
+	supRows, err := database.DB.Query("SELECT id, name, price, stock FROM supplies")
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка загрузки расходников")
+		return
+	}
+	defer supRows.Close()
+
+	var supplies []models.Supply
+	for supRows.Next() {
+		var s models.Supply
+		if err := supRows.Scan(&s.ID, &s.Name, &s.Price, &s.Stock); err == nil {
+			supplies = append(supplies, s)
+		}
+	}
+	if err := supRows.Err(); err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка чтения расходников")
+		return
+	}
+
+	c.HTML(http.StatusOK, "admin.html", gin.H{
+		"Locations": locations,
+		"Supplies":  supplies,
+	})
 }

@@ -29,6 +29,7 @@ func InitDB() {
 
 	createTables()
 	seedAdmin()
+	_, _ = DB.Exec("ALTER TABLE users ADD COLUMN avatar TEXT DEFAULT '';")
 }
 
 func createTables() {
@@ -37,7 +38,8 @@ func createTables() {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			username TEXT UNIQUE NOT NULL,
 			password TEXT NOT NULL,
-			role TEXT NOT NULL DEFAULT 'client'
+			role TEXT NOT NULL DEFAULT 'client',
+			avatar TEXT DEFAULT ''
 		);`,
 
 		`CREATE TABLE IF NOT EXISTS locations (

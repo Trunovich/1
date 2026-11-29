@@ -11,7 +11,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// Структуры для приема JSON-корзины от клиента
 type CheckoutSupplyItem struct {
 	ID       int `json:"id"`
 	Quantity int `json:"quantity"`
@@ -22,9 +21,37 @@ type CheckoutRequest struct {
 	Supplies   []CheckoutSupplyItem `json:"supplies"`
 }
 
-// ShowHomePage рендерит главную страницу с карточками водоемов, снастями и корзиной
+// Структура для отображения истории заказов в профиле
+type ProfileBookingView struct {
+	ID           int
+	LocationName string
+	TotalPrice   float64
+	CreatedAt    string
+	SuppliesList string
+}
+
+// Вспомогательная функция для получения данных текущего пользователя из куки
+func getCurrentUser(c *gin.Context) (isLoggedIn bool, userID string, username string, role string, avatar string) {
+	cookie, err := c.Cookie("session_user")
+	if err != nil || cookie == "" {
+		return false, "", "", "", ""
+	}
+	parts := strings.Split(cookie, ":")
+	if len(parts) != 2 {
+		return false, "", "", "", ""
+	}
+
+	userID = parts
+	err = database.DB.QueryRow("SELECT username, role, COALESCE(avatar, '') FROM users WHERE id = ?", userID).Scan(&username, &role, &avatar)
+	if err != nil {
+		return false, "", "", "", ""
+	}
+
+	return true, userID, username, role, avatar
+}
+
+// ShowHomePage рендерит главную страницу с витриной и корзиной
 func ShowHomePage(c *gin.Context) {
-	// 1. Получаем водоемы
 	locRows, err := database.DB.Query("SELECT id, name, description, price FROM locations")
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Ошибка загрузки водоемов")
@@ -44,7 +71,6 @@ func ShowHomePage(c *gin.Context) {
 		return
 	}
 
-	// 2. Получаем расходники в наличии
 	supRows, err := database.DB.Query("SELECT id, name, price, stock FROM supplies WHERE stock > 0")
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Ошибка загрузки расходников")
@@ -64,18 +90,7 @@ func ShowHomePage(c *gin.Context) {
 		return
 	}
 
-	// 3. Проверяем сессию и достаем имя пользователя из БД
-	isLoggedIn := false
-	userRole := ""
-	username := ""
-	if cookie, err := c.Cookie("session_user"); err == nil && cookie != "" {
-		parts := strings.Split(cookie, ":")
-		if len(parts) == 2 {
-			isLoggedIn = true
-			userRole = parts[1]
-			_ = database.DB.QueryRow("SELECT username FROM users WHERE id = ?", parts[0]).Scan(&username)
-		}
-	}
+	isLoggedIn, _, username, userRole, avatar := getCurrentUser(c)
 
 	c.HTML(http.StatusOK, "index.html", gin.H{
 		"Locations":  locations,
@@ -83,12 +98,81 @@ func ShowHomePage(c *gin.Context) {
 		"IsLoggedIn": isLoggedIn,
 		"UserRole":   userRole,
 		"Username":   username,
+		"Avatar":     avatar,
 	})
 }
 
 // ShowLoginPage отдает страницу входа и регистрации
 func ShowLoginPage(c *gin.Context) {
 	c.HTML(http.StatusOK, "login.html", nil)
+}
+
+// ShowProfilePage отдает личный кабинет пользователя с историей путевок
+func ShowProfilePage(c *gin.Context) {
+	isLoggedIn, userID, username, userRole, avatar := getCurrentUser(c)
+	if !isLoggedIn {
+		c.Redirect(http.StatusFound, "/login")
+		return
+	}
+
+	rows, err := database.DB.Query(`
+		SELECT b.id, l.name, b.total_price, b.created_at
+		FROM bookings b
+		JOIN locations l ON b.location_id = l.id
+		WHERE b.user_id = ?
+		ORDER BY b.created_at DESC
+	`, userID)
+	if err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка загрузки истории путевок")
+		return
+	}
+	defer rows.Close()
+
+	var bookings []ProfileBookingView
+	for rows.Next() {
+		var b ProfileBookingView
+		if err := rows.Scan(&b.ID, &b.LocationName, &b.TotalPrice, &b.CreatedAt); err != nil {
+			continue
+		}
+
+		// Подтягиваем список купленных снастей для этой путевки
+		supRows, err := database.DB.Query(`
+			SELECT s.name, bs.quantity
+			FROM booking_supplies bs
+			JOIN supplies s ON bs.supply_id = s.id
+			WHERE bs.booking_id = ?
+		`, b.ID)
+		if err == nil {
+			var items []string
+			for supRows.Next() {
+				var sName string
+				var qty int
+				if err := supRows.Scan(&sName, &qty); err == nil {
+					items = append(items, fmt.Sprintf("%s (%d шт.)", sName, qty))
+				}
+			}
+			_ = supRows.Err()
+			supRows.Close()
+			if len(items) > 0 {
+				b.SuppliesList = strings.Join(items, ", ")
+			} else {
+				b.SuppliesList = "Без доп. снастей"
+			}
+		}
+
+		bookings = append(bookings, b)
+	}
+	if err := rows.Err(); err != nil {
+		c.String(http.StatusInternalServerError, "Ошибка чтения истории путевок")
+		return
+	}
+
+	c.HTML(http.StatusOK, "profile.html", gin.H{
+		"Username": username,
+		"UserRole": userRole,
+		"Avatar":   avatar,
+		"Bookings": bookings,
+	})
 }
 
 // CreateBooking оформляет путевку и списывает расходники со склада в транзакции
@@ -105,15 +189,13 @@ func CreateBooking(c *gin.Context) {
 		return
 	}
 
-	// Начинаем SQL-транзакцию
 	tx, err := database.DB.Begin()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка запуска транзакции БД"})
 		return
 	}
-	defer tx.Rollback() // Откатит изменения, если где-то произойдет ошибка
+	defer tx.Rollback()
 
-	// 1. Проверяем водоем и берем его актуальную цену из БД
 	var totalPrice float64
 	err = tx.QueryRow("SELECT price FROM locations WHERE id = ?", req.LocationID).Scan(&totalPrice)
 	if err != nil {
@@ -121,7 +203,6 @@ func CreateBooking(c *gin.Context) {
 		return
 	}
 
-	// 2. Проверяем остатки расходников и считаем общую сумму
 	for _, item := range req.Supplies {
 		if item.Quantity <= 0 {
 			continue
@@ -141,7 +222,6 @@ func CreateBooking(c *gin.Context) {
 		totalPrice += price * float64(item.Quantity)
 	}
 
-	// 3. Создаем запись в таблице bookings
 	res, err := tx.Exec("INSERT INTO bookings (user_id, location_id, total_price) VALUES (?, ?, ?)", userID, req.LocationID, totalPrice)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка сохранения путевки"})
@@ -153,7 +233,6 @@ func CreateBooking(c *gin.Context) {
 		return
 	}
 
-	// 4. Записываем товары в booking_supplies и уменьшаем остаток на складе
 	for _, item := range req.Supplies {
 		if item.Quantity <= 0 {
 			continue
@@ -170,7 +249,6 @@ func CreateBooking(c *gin.Context) {
 		}
 	}
 
-	// Фиксируем транзакцию
 	if err := tx.Commit(); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка завершения заказа"})
 		return
@@ -180,9 +258,4 @@ func CreateBooking(c *gin.Context) {
 		"message":    "Путевка успешно оформлена!",
 		"booking_id": bookingID,
 	})
-}
-
-// ShowProfilePage отображает личный кабинет (наполним HTML в следующем шаге)
-func ShowProfilePage(c *gin.Context) {
-	c.String(http.StatusOK, "Страница профиля в разработке")
 }

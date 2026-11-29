@@ -2,50 +2,178 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Вход и регистрация</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход и регистрация — Рыболовный клуб</title>
+    <!-- Подключаем Bootstrap 5 и иконки Bootstrap Icons -->
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link rel="stylesheet" href="https://jsdelivr.net">
     <style>
-        body { font-family: sans-serif; max-width: 400px; margin: 50px auto; padding: 20px; }
-        .box { border: 1px solid #ddd; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
-        input { width: 100%; padding: 8px; margin: 8px 0; box-sizing: border-box; }
-        button { width: 100%; padding: 10px; background: #2b6cb0; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        body {
+            background-color: #f0f4f8;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 420px;
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+        }
+        .toggle-password {
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
 
-<a href="/">← На главную</a>
+<div class="container p-3">
+    <div class="text-center mb-3">
+        <a href="/" class="text-decoration-none text-secondary fw-semibold">
+            <i class="bi bi-arrow-left"></i> Вернуться на главную
+        </a>
+    </div>
 
-<div class="box">
-    <h2>Вход</h2>
-    <form id="loginForm">
-        <input type="text" name="username" placeholder="Логин" required>
-        <input type="password" name="password" placeholder="Пароль" required>
-        <button type="submit">Войти</button>
-    </form>
+    <div class="card auth-card mx-auto p-4 bg-white">
+        <h3 class="text-center mb-4">🎣 Рыболовный клуб</h3>
+
+        <!-- Вкладки Вход / Регистрация -->
+        <ul class="nav nav-pills nav-fill mb-4" id="authTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="login-tab" data-bs-toggle="pill" data-bs-target="#login-pane" type="button" role="tab">
+                    Вход
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="register-tab" data-bs-toggle="pill" data-bs-target="#register-pane" type="button" role="tab">
+                    Регистрация
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="authTabsContent">
+            <!-- Вкладка 1: Вход -->
+            <div class="tab-pane fade show active" id="login-pane" role="tabpanel">
+                <form id="loginForm" autocomplete="off">
+                    <div class="mb-3">
+                        <label class="form-label">Логин</label>
+                        <input type="text" name="username" class="form-control" placeholder="Введите ваш логин" required autocomplete="off">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Пароль</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="loginPassword" class="form-control password-field" placeholder="Введите пароль" required autocomplete="new-password">
+                            <button class="btn btn-outline-secondary toggle-password" type="button" data-target="loginPassword" title="Показать/скрыть пароль">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Войти в аккаунт</button>
+                </form>
+            </div>
+
+            <!-- Вкладка 2: Регистрация -->
+            <div class="tab-pane fade" id="register-pane" role="tabpanel">
+                <form id="registerForm" autocomplete="off">
+                    <div class="mb-3">
+                        <label class="form-label">Придумайте логин</label>
+                        <input type="text" name="username" class="form-control" placeholder="Например: fisher_pro" required autocomplete="off">
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Придумайте пароль</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="regPassword" class="form-control password-field" placeholder="Минимум 4 символа" minlength="4" required autocomplete="new-password">
+                            <button class="btn btn-outline-secondary toggle-password" type="button" data-target="regPassword" title="Показать/скрыть пароль">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-semibold">Зарегистрироваться</button>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 
-<div class="box">
-    <h2>Регистрация</h2>
-    <form id="registerForm">
-        <input type="text" name="username" placeholder="Придумайте логин" required>
-        <input type="password" name="password" placeholder="Пароль (от 4 символов)" required>
-        <button type="submit">Зарегистрироваться</button>
-    </form>
-</div>
+<!-- Скрипт Bootstrap 5 -->
+<script src="https://jsdelivr.net"></script>
 
 <script>
+    // 1. Принудительная очистка всех полей пароля при загрузке и возврате на страницу
+    function clearPasswords() {
+        document.querySelectorAll('.password-field').forEach(input => {
+            input.value = '';
+            input.type = 'password';
+        });
+        document.querySelectorAll('.toggle-password i').forEach(icon => {
+            icon.className = 'bi bi-eye';
+        });
+    }
+
+    window.addEventListener('pageshow', clearPasswords);
+    document.addEventListener('DOMContentLoaded', clearPasswords);
+
+    // Очищаем пароли при переключении вкладок Вход / Регистрация
+    document.querySelectorAll('[data-bs-toggle="pill"]').forEach(tab => {
+        tab.addEventListener('shown.bs.tab', clearPasswords);
+    });
+
+    // 2. Логика кнопки-"глазика" (показать/скрыть пароль)
+    document.querySelectorAll('.toggle-password').forEach(button => {
+        button.addEventListener('click', function () {
+            const targetId = this.getAttribute('data-target');
+            const input = document.getElementById(targetId);
+            const icon = this.querySelector('i');
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.remove('bi-eye');
+                icon.classList.add('bi-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.remove('bi-eye-slash');
+                icon.classList.add('bi-eye');
+            }
+        });
+    });
+
+    // 3. Отправка формы входа
     document.getElementById('loginForm').onsubmit = async (e) => {
         e.preventDefault();
-        const res = await fetch('/login', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+        const formData = new URLSearchParams(new FormData(e.target));
+        clearPasswords(); // Сразу сбрасываем пароль из поля
+
+        const res = await fetch('/login', { method: 'POST', body: formData });
         const data = await res.json();
-        if (res.ok) { window.location.href = '/'; } else { alert(data.error); }
+        if (res.ok) {
+            window.location.href = '/';
+        } else {
+            alert(data.error || 'Ошибка входа');
+        }
     };
 
+    // 4. Отправка формы регистрации
     document.getElementById('registerForm').onsubmit = async (e) => {
         e.preventDefault();
-        const res = await fetch('/register', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+        const formData = new URLSearchParams(new FormData(e.target));
+        clearPasswords(); // Сразу сбрасываем пароль из поля
+
+        const res = await fetch('/register', { method: 'POST', body: formData });
         const data = await res.json();
-        alert(data.message || data.error);
-        if (res.ok) e.target.reset();
+        if (res.ok) {
+            alert(data.message + ' Теперь вы можете войти!');
+            e.target.reset();
+            // Автоматически переключаем на вкладку "Вход"
+            new bootstrap.Tab(document.getElementById('login-tab')).show();
+        } else {
+            alert(data.error || 'Ошибка регистрации');
+        }
     };
 </script>
 

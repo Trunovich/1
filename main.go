@@ -16,6 +16,7 @@ func main() {
 	r := gin.Default()
 
 	r.LoadHTMLGlob("templates/*")
+	r.Static("/uploads", "./uploads")
 
 	// Публичные маршруты
 	r.GET("/", handlers.ShowHomePage)
@@ -31,6 +32,7 @@ func main() {
 		authGroup.POST("/profile/update", handlers.UpdateProfile)
 		authGroup.POST("/checkout", handlers.CreateBooking)
 		authGroup.GET("/profile", handlers.ShowProfilePage)
+		authGroup.POST("/profile/avatar", handlers.UploadAvatar)
 	}
 
 	// Защищенная группа только для админа

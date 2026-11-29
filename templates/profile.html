@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Личный кабинет — Рыболовный клуб</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link rel="stylesheet" href="https://jsdelivr.net">
+    <style>
+        body { background-color: #f8f9fa; }
+        .profile-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            background-color: #dee2e6;
+            color: #495057;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            border: 3px solid #0d6efd;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-light bg-white shadow-sm mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">← На главную витрину</a>
+        <button class="btn btn-outline-danger btn-sm" onclick="logout()">Выйти из аккаунта</button>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        <!-- Левая колонка: Аватар и настройки -->
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm p-4 mb-4 text-center">
+                {{ if ne .Avatar "" }}
+                    <img src="{{ .Avatar }}" alt="Аватар" class="profile-avatar mb-3">
+                {{ else }}
+                    <div class="profile-avatar mb-3"><i class="bi bi-person-fill"></i></div>
+                {{ end }}
+
+                <h4 class="fw-bold mb-1">{{ .Username }}</h4>
+                <span class="badge bg-secondary mb-3">Роль: {{ .UserRole }}</span>
+
+                <form id="avatarForm" enctype="multipart/form-data">
+                    <label class="form-label small text-muted">Загрузить новое фото (JPG, PNG, WEBP)</label>
+                    <input type="file" name="avatar" class="form-control form-control-sm mb-2" accept=".jpg,.jpeg,.png,.webp" required>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Обновить фото</button>
+                </form>
+            </div>
+
+            <div class="card border-0 shadow-sm p-4">
+                <h5 class="fw-bold mb-3">Настройки аккаунта</h5>
+                <form id="profileForm" autocomplete="off">
+                    <div class="mb-3">
+                        <label class="form-label small">Новый логин (оставьте пустым, если не меняете)</label>
+                        <input type="text" name="new_username" class="form-control" placeholder="{{ .Username }}" autocomplete="off">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small">Новый пароль (от 4 символов)</label>
+                        <div class="input-group">
+                            <input type="password" name="new_password" id="newPass" class="form-control pass-field" placeholder="Новый пароль" minlength="4" autocomplete="new-password">
+                            <button class="btn btn-outline-secondary toggle-pass" type="button" data-target="newPass"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-danger">Текущий пароль (обязательно для сохранения)*</label>
+                        <div class="input-group">
+                            <input type="password" name="current_password" id="curPass" class="form-control pass-field" placeholder="Введите текущий пароль" required autocomplete="new-password">
+                            <button class="btn btn-outline-secondary toggle-pass" type="button" data-target="curPass"><i class="bi bi-eye"></i></button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100">Сохранить изменения</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Правая колонка: История путевок -->
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm p-4">
+                <h5 class="fw-bold mb-3"><i class="bi bi-receipt me-2"></i>Мои оформленные путевки</h5>
+                {{ if .Bookings }}
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>№</th>
+                                    <th>Водоем</th>
+                                    <th>Снасти и наживка</th>
+                                    <th>Сумма</th>
+                                    <th>Дата</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {{ range .Bookings }}
+                                <tr>
+                                    <td class="fw-bold">#{{ .ID }}</td>
+                                    <td>{{ .LocationName }}</td>
+                                    <td class="small text-muted">{{ .SuppliesList }}</td>
+                                    <td class="fw-bold text-success">{{ .TotalPrice }} ₽</td>
+                                    <td class="small">{{ .CreatedAt }}</td>
+                                </tr>
+                                {{ end }}
+                            </tbody>
+                        </table>
+                    </div>
+                {{ else }}
+                    <p class="text-muted mb-0">У вас пока нет оформленных путевок. Выберите водоем на <a href="/">главной странице</a>!</p>
+                {{ end }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function clearPasses() {
+        document.querySelectorAll('.pass-field').forEach(el => { el.value = ''; el.type = 'password'; });
+        document.querySelectorAll('.toggle-pass i').forEach(ic => ic.className = 'bi bi-eye');
+    }
+    window.addEventListener('pageshow', clearPasses);
+
+    document.querySelectorAll('.toggle-pass').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const inp = document.getElementById(this.dataset.target);
+            const ic = this.querySelector('i');
+            inp.type = inp.type === 'password' ? 'text' : 'password';
+            ic.className = inp.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
+        });
+    });
+
+    document.getElementById('avatarForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await fetch('/profile/avatar', { method: 'POST', body: new FormData(e.target) });
+        const data = await res.json();
+        alert(data.message || data.error);
+        if (res.ok) window.location.reload();
+    };
+
+    document.getElementById('profileForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const body = new URLSearchParams(new FormData(e.target));
+        clearPasses();
+        const res = await fetch('/profile/update', { method: 'POST', body });
+        const data = await res.json();
+        alert(data.message || data.error);
+        if (res.ok) window.location.reload();
+    };
+
+    function logout() {
+        fetch('/logout', { method: 'POST' }).then(() => window.location.href = '/');
+    }
+</script>
+</body>
+</html>

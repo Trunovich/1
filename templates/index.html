@@ -2,78 +2,169 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Рыболовная база — Бронирование</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Рыболовный клуб — Бронирование</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link rel="stylesheet" href="https://jsdelivr.net">
     <style>
-        body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 20px; }
-        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 20px; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; margin-bottom: 30px; }
-        .card { border: 1px solid #ddd; border-radius: 8px; padding: 15px; }
-        .price { font-weight: bold; color: #2c7a7b; font-size: 1.1em; }
-        button { background: #2b6cb0; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
-        button:hover { background: #2c5282; }
-        .basket { background: #f7fafc; border: 2px solid #cbd5e0; border-radius: 8px; padding: 20px; margin-top: 30px; }
-        .basket-item { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #e2e8f0; }
-        .btn-danger { background: #e53e3e; padding: 4px 8px; font-size: 0.85em; }
-        .btn-success { background: #38a169; font-size: 1.1em; padding: 10px 20px; margin-top: 15px; }
+        body { background-color: #f8f9fa; }
+        .avatar-circle {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            background-color: #dee2e6;
+            color: #495057;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            border: 2px solid #adb5bd;
+            transition: border-color 0.2s;
+        }
+        .avatar-circle:hover {
+            border-color: #0d6efd;
+        }
+        .card-hover {
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.07);
+        }
     </style>
 </head>
 <body>
 
-<header>
-    <h1>🎣 Рыболовный клуб</h1>
-    <div>
-        {{ if .IsLoggedIn }}
-            <span>Аккаунт: <strong>{{ .Username }}</strong> ({{ .UserRole }})</span>
-            | <a href="/profile">Личный кабинет</a>
-            {{ if eq .UserRole "admin" }}
-                | <a href="/admin">Админ-панель</a>
-            {{ end }}
-            | <button onclick="logout()">Выйти</button>
-        {{ else }}
-            <a href="/login">Войти / Регистрация</a>
-        {{ end }}
-    </div>
-</header>
+<!-- Верхняя навигационная панель -->
+<nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+    <div class="container">
+        <a class="navbar-brand fw-bold fs-4" href="/">🎣 Рыболовный клуб</a>
 
-<h2>1. Выберите водоем для рыбалки</h2>
-<div class="grid">
-    {{ range .Locations }}
-    <div class="card">
-        <h3>{{ .Name }}</h3>
-        <p>{{ .Description }}</p>
-        <p class="price">{{ .Price }} ₽ / путевка</p>
-        <button data-id="{{ .ID }}" data-name="{{ .Name }}" data-price="{{ .Price }}" onclick="selectLocation(this)">
-            Выбрать водоем
-        </button>
+        <!-- Правый блок с круглой иконкой профиля -->
+        <div class="dropdown">
+            <a href="#" class="d-flex align-items-center text-decoration-none dropdown-toggle" id="profileDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                {{ if and .IsLoggedIn (ne .Avatar "") }}
+                    <img src="{{ .Avatar }}" alt="Аватар" class="avatar-circle me-2">
+                {{ else }}
+                    <div class="avatar-circle me-2">
+                        <i class="bi bi-person-fill"></i>
+                    </div>
+                {{ end }}
+                <span class="fw-semibold text-dark d-none d-sm-inline">
+                    {{ if .IsLoggedIn }}{{ .Username }}{{ else }}Гость{{ end }}
+                </span>
+            </a>
+
+            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="profileDropdown">
+                {{ if .IsLoggedIn }}
+                    <li><h6 class="dropdown-header">Вы вошли как {{ .Username }}</h6></li>
+                    <li><a class="dropdown-item" href="/profile"><i class="bi bi-person-gear me-2"></i>Мой профиль</a></li>
+                    {{ if eq .UserRole "admin" }}
+                        <li><a class="dropdown-item text-primary fw-semibold" href="/admin"><i class="bi bi-shield-lock me-2"></i>Админ-панель</a></li>
+                    {{ end }}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button class="dropdown-item text-danger" onclick="logout()"><i class="bi bi-box-arrow-right me-2"></i>Выйти</button></li>
+                {{ else }}
+                    <li><h6 class="dropdown-header">Вы не авторизованы</h6></li>
+                    <li><a class="dropdown-item fw-semibold text-primary" href="/login"><i class="bi bi-box-arrow-in-right me-2"></i>Войти / Регистрация</a></li>
+                {{ end }}
+            </ul>
+        </div>
     </div>
-    {{ else }}
-    <p>Водоемы пока не добавлены администратором.</p>
-    {{ end }}
+</nav>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        <!-- Левая колонка: Водоемы и Снасти -->
+        <div class="col-lg-8">
+            <h4 class="mb-3 fw-bold">1. Выберите водоем для рыбалки</h4>
+            <div class="row g-3 mb-5">
+                {{ range .Locations }}
+                <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm card-hover">
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title fw-bold">{{ .Name }}</h5>
+                            <p class="card-text text-muted small flex-grow-1">{{ .Description }}</p>
+                            <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
+                                <span class="fs-5 fw-bold text-success">{{ .Price }} ₽</span>
+                                <button class="btn btn-outline-primary btn-sm"
+                                        data-id="{{ .ID }}"
+                                        data-name="{{ .Name }}"
+                                        data-price="{{ .Price }}"
+                                        onclick="selectLocation(this)">
+                                    <i class="bi bi-check2-circle"></i> Выбрать
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{ else }}
+                <div class="col-12">
+                    <div class="alert alert-warning">
+                        Водоемы пока не добавлены. {{ if eq .UserRole "admin" }}Перейдите в <a href="/admin">Админ-панель</a>, чтобы добавить их!{{ end }}
+                    </div>
+                </div>
+                {{ end }}
+            </div>
+
+            <h4 class="mb-3 fw-bold">2. Дополнительные снасти и наживка</h4>
+            <div class="row g-3">
+                {{ range .Supplies }}
+                <div class="col-md-6">
+                    <div class="card h-100 border-0 shadow-sm card-hover">
+                        <div class="card-body d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <h5 class="card-title fw-bold mb-1">{{ .Name }}</h5>
+                                <span class="badge bg-light text-dark border">Остаток: {{ .Stock }} шт.</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-auto pt-3">
+                                <span class="fs-5 fw-bold text-primary">{{ .Price }} ₽</span>
+                                <button class="btn btn-primary btn-sm"
+                                        data-id="{{ .ID }}"
+                                        data-name="{{ .Name }}"
+                                        data-price="{{ .Price }}"
+                                        data-stock="{{ .Stock }}"
+                                        onclick="addSupply(this)">
+                                    <i class="bi bi-cart-plus"></i> В корзину
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {{ else }}
+                <div class="col-12">
+                    <div class="alert alert-secondary">Расходников пока нет в наличии.</div>
+                </div>
+                {{ end }}
+            </div>
+        </div>
+
+        <!-- Правая колонка: Корзина (путевка) -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm sticky-top" style="top: 20px;">
+                <div class="card-header bg-dark text-white py-3">
+                    <h5 class="mb-0"><i class="bi bi-basket2 me-2"></i>Ваша путевка</h5>
+                </div>
+                <div class="card-body">
+                    <div id="basketContent" class="mb-3">
+                        <p class="text-danger small mb-0"><i class="bi bi-exclamation-circle"></i> Выберите водоем слева для оформления путевки</p>
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="fs-5">Итого:</span>
+                        <span class="fs-4 fw-bold text-success" id="totalPrice">0 ₽</span>
+                    </div>
+                    <button class="btn btn-success w-100 py-2 fw-bold" onclick="checkout()">
+                        Оформить путевку
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
-<h2>2. Дополнительные снасти и наживка</h2>
-<div class="grid">
-    {{ range .Supplies }}
-    <div class="card">
-        <h3>{{ .Name }}</h3>
-        <p>В наличии: {{ .Stock }} шт.</p>
-        <p class="price">{{ .Price }} ₽</p>
-        <button data-id="{{ .ID }}" data-name="{{ .Name }}" data-price="{{ .Price }}" data-stock="{{ .Stock }}" onclick="addSupply(this)">
-            Добавить в корзину
-        </button>
-    </div>
-    {{ else }}
-    <p>Расходников пока нет в наличии.</p>
-    {{ end }}
-</div>
-
-<div class="basket">
-    <h2>🛒 Ваша путевка (Корзина)</h2>
-    <div id="basketContent">Пусто. Выберите водоем для начала оформления.</div>
-    <h3 id="totalPrice">Итого: 0 ₽</h3>
-    <button class="btn-success" onclick="checkout()">Оформить путевку</button>
-</div>
-
+<script src="https://jsdelivr.net"></script>
 <script>
     let basket = {
         location: null,
@@ -119,26 +210,32 @@
         let total = 0;
 
         if (basket.location) {
-            html += `<div class="basket-item">
-                <span><strong>Водоем:</strong> ${basket.location.name}</span>
-                <span>${basket.location.price} ₽</span>
+            html += `<div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+                <div>
+                    <div class="small text-muted">Водоем:</div>
+                    <strong>${basket.location.name}</strong>
+                </div>
+                <span class="fw-bold">${basket.location.price} ₽</span>
             </div>`;
             total += basket.location.price;
         } else {
-            html += `<p style="color: #e53e3e;">⚠️ Водоем не выбран (обязательно для путевки)</p>`;
+            html += `<p class="text-danger small mb-2"><i class="bi bi-exclamation-circle"></i> Водоем не выбран (обязательно)</p>`;
         }
 
         basket.supplies.forEach(item => {
             const sum = item.price * item.quantity;
             total += sum;
-            html += `<div class="basket-item">
-                <span>${item.name} × ${item.quantity} шт.</span>
-                <span>${sum} ₽ <button class="btn-danger" onclick="removeSupply(${item.id})">✕</button></span>
+            html += `<div class="d-flex justify-content-between align-items-center mb-2 small">
+                <span>${item.name} × <strong>${item.quantity}</strong></span>
+                <div>
+                    <span class="me-2">${sum} ₽</span>
+                    <button class="btn btn-outline-danger btn-sm py-0 px-1" onclick="removeSupply(${item.id})">✕</button>
+                </div>
             </div>`;
         });
 
         container.innerHTML = html;
-        document.getElementById('totalPrice').innerText = `Итого: ${total} ₽`;
+        document.getElementById('totalPrice').innerText = `${total} ₽`;
     }
 
     function logout() {
@@ -165,7 +262,7 @@
         const data = await res.json();
         if (res.ok) {
             alert(data.message + ' Номер путевки: №' + data.booking_id);
-            window.location.reload();
+            window.location.href = '/profile';
         } else {
             alert('Ошибка: ' + (data.error || 'Не удалось оформить заказ'));
         }

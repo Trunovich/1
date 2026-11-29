@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Админ-панель — Рыболовный клуб</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <link rel="stylesheet" href="https://jsdelivr.net">
+    <style>
+        body { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark shadow-sm mb-4">
+    <div class="container">
+        <span class="navbar-brand fw-bold"><i class="bi bi-shield-lock me-2"></i>Панель администратора</span>
+        <div>
+            <a href="/" class="btn btn-outline-light btn-sm me-2">На витрину</a>
+            <button class="btn btn-danger btn-sm" onclick="logout()">Выйти</button>
+        </div>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div class="row g-4">
+        <!-- Блок 1: Управление водоемами -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-4 mb-4">
+                <h5 class="fw-bold mb-3">Добавить новый водоем</h5>
+                <form id="addLocationForm">
+                    <div class="mb-2">
+                        <input type="text" name="name" class="form-control" placeholder="Название (например: Озеро Карповое)" required>
+                    </div>
+                    <div class="mb-2">
+                        <textarea name="description" class="form-control" rows="2" placeholder="Описание (какая рыба водится, условия)"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <input type="number" step="0.01" min="0" name="price" class="form-control" placeholder="Цена путевки (₽)" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Добавить водоем</button>
+                </form>
+            </div>
+
+            <div class="card border-0 shadow-sm p-4">
+                <h5 class="fw-bold mb-3">Список водоемов</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Название</th>
+                                <th>Цена</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{ range .Locations }}
+                            <tr>
+                                <td>{{ .ID }}</td>
+                                <td>
+                                    <strong>{{ .Name }}</strong>
+                                    <div class="small text-muted">{{ .Description }}</div>
+                                </td>
+                                <td class="fw-bold text-success">{{ .Price }} ₽</td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-danger btn-sm" data-id="{{ .ID }}" onclick="deleteLocation(this)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {{ else }}
+                            <tr><td colspan="4" class="text-muted text-center">Водоемов пока нет</td></tr>
+                            {{ end }}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Блок 2: Управление расходниками и снастями -->
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-4 mb-4">
+                <h5 class="fw-bold mb-3">Добавить снасти / наживку</h5>
+                <form id="addSupplyForm">
+                    <div class="mb-2">
+                        <input type="text" name="name" class="form-control" placeholder="Название (например: Спиннинг в аренду)" required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <input type="number" step="0.01" min="0" name="price" class="form-control" placeholder="Цена (₽)" required>
+                        </div>
+                        <div class="col-6">
+                            <input type="number" min="0" name="stock" class="form-control" placeholder="Остаток (шт.)" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-success w-100">Добавить товар</button>
+                </form>
+            </div>
+
+            <div class="card border-0 shadow-sm p-4">
+                <h5 class="fw-bold mb-3">Склад расходников</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Товар</th>
+                                <th>Цена</th>
+                                <th>Остаток</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{ range .Supplies }}
+                            <tr>
+                                <td>{{ .ID }}</td>
+                                <td><strong>{{ .Name }}</strong></td>
+                                <td>{{ .Price }} ₽</td>
+                                <td><span class="badge bg-secondary">{{ .Stock }} шт.</span></td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-danger btn-sm" data-id="{{ .ID }}" onclick="deleteSupply(this)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {{ else }}
+                            <tr><td colspan="5" class="text-muted text-center">Склад пуст</td></tr>
+                            {{ end }}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.getElementById('addLocationForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await fetch('/admin/locations', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+        const data = await res.json();
+        if (res.ok) window.location.reload(); else alert(data.error);
+    };
+
+    async function deleteLocation(btn) {
+        if (!confirm('Удалить этот водоем?')) return;
+        const res = await fetch('/admin/locations/' + btn.dataset.id, { method: 'DELETE' });
+        if (res.ok) window.location.reload(); else alert('Ошибка удаления');
+    }
+
+    document.getElementById('addSupplyForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const res = await fetch('/admin/supplies', { method: 'POST', body: new URLSearchParams(new FormData(e.target)) });
+        const data = await res.json();
+        if (res.ok) window.location.reload(); else alert(data.error);
+    };
+
+    async function deleteSupply(btn) {
+        if (!confirm('Удалить этот товар?')) return;
+        const res = await fetch('/admin/supplies/' + btn.dataset.id, { method: 'DELETE' });
+        if (res.ok) window.location.reload(); else alert('Ошибка удаления');
+    }
+
+    function logout() {
+        fetch('/logout', { method: 'POST' }).then(() => window.location.href = '/');
+    }
+</script>
+</body>
+</html>
