@@ -86,7 +86,7 @@ func Login(c *gin.Context) {
 	// Устанавливаем куки на 24 часа (86400 секунд)
 	// Формат значения: "id:role" (например, "1:client" или "2:admin")
 	cookieValue := fmt.Sprintf("%d:%s", id, role)
-	c.SetCookie("session_user", cookieValue, 86400, "/", "localhost", false, true)
+	c.SetCookie("session_user", cookieValue, 86400, "/", "", false, true)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Вход выполнен успешно!",
@@ -96,7 +96,7 @@ func Login(c *gin.Context) {
 
 // Logout удаляет куки сессии
 func Logout(c *gin.Context) {
-	c.SetCookie("session_user", "", -1, "/", "localhost", false, true)
+	c.SetCookie("session_user", "", -1, "/", "", false, true)
 	c.JSON(http.StatusOK, gin.H{"message": "Вы вышли из системы"})
 }
 
