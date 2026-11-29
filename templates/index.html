@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Рыболовная база — Бронирование</title>
+    <style>
+        body { font-family: sans-serif; max-width: 1000px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; padding-bottom: 15px; margin-bottom: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; margin-bottom: 30px; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 15px; }
+        .price { font-weight: bold; color: #2c7a7b; font-size: 1.1em; }
+        button { background: #2b6cb0; color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #2c5282; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎣 Рыболовный клуб</h1>
+    <div>
+        {{ if .IsLoggedIn }}
+            <span>Вы вошли ({{ .UserRole }})</span>
+            {{ if eq .UserRole "admin" }}
+                | <a href="/admin">Админ-панель</a>
+            {{ end }}
+            | <button onclick="logout()">Выйти</button>
+        {{ else }}
+            <a href="/login">Войти / Регистрация</a>
+        {{ end }}
+    </div>
+</header>
+
+<h2>1. Выберите водоем для рыбалки</h2>
+<div class="grid">
+    {{ range .Locations }}
+    <div class="card">
+        <h3>{{ .Name }}</h3>
+        <p>{{ .Description }}</p>
+        <p class="price">{{ .Price }} ₽ / путевка</p>
+        <button onclick="selectLocation({{ .ID }}, '{{ .Name }}', {{ .Price }})">Выбрать водоем</button>
+    </div>
+    {{ else }}
+    <p>Водоемы пока не добавлены администратором.</p>
+    {{ end }}
+</div>
+
+<h2>2. Дополнительные снасти и наживка</h2>
+<div class="grid">
+    {{ range .Supplies }}
+    <div class="card">
+        <h3>{{ .Name }}</h3>
+        <p>В наличии: {{ .Stock }} шт.</p>
+        <p class="price">{{ .Price }} ₽</p>
+        <button onclick="addSupply({{ .ID }}, '{{ .Name }}', {{ .Price }}, {{ .Stock }})">Добавить в корзину</button>
+    </div>
+    {{ else }}
+    <p>Расходников пока нет в наличии.</p>
+    {{ end }}
+</div>
+
+<script>
+    function logout() {
+        fetch('/logout', { method: 'POST' }).then(() => window.location.reload());
+    }
+    // Заглушки для Шага 8 (Корзина)
+    function selectLocation(id, name, price) { alert('Выбран водоем: ' + name); }
+    function addSupply(id, name, price, stock) { alert('Добавлено: ' + name); }
+</script>
+
+</body>
+</html>

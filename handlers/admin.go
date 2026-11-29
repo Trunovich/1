@@ -28,6 +28,11 @@ func GetLocations(c *gin.Context) {
 		locations = append(locations, loc)
 	}
 
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка при чтении водоемов"})
+		return
+	}
+
 	c.JSON(http.StatusOK, locations)
 }
 
@@ -49,7 +54,11 @@ func CreateLocation(c *gin.Context) {
 		return
 	}
 
-	id, _ := res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось получить ID водоема"})
+		return
+	}
 	c.JSON(http.StatusCreated, gin.H{"message": "Водоем успешно добавлен", "id": id})
 }
 
@@ -105,6 +114,11 @@ func GetSupplies(c *gin.Context) {
 		supplies = append(supplies, sup)
 	}
 
+	if err := rows.Err(); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка при чтении расходников"})
+		return
+	}
+
 	c.JSON(http.StatusOK, supplies)
 }
 
@@ -128,7 +142,11 @@ func CreateSupply(c *gin.Context) {
 		return
 	}
 
-	id, _ := res.LastInsertId()
+	id, err := res.LastInsertId()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось получить ID расходника"})
+		return
+	}
 	c.JSON(http.StatusCreated, gin.H{"message": "Расходник добавлен", "id": id})
 }
 

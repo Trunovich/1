@@ -4,6 +4,7 @@ import (
 	"1lab/database"
 	"1lab/handlers"
 	"1lab/middleware"
+	"log"
 
 	"github.com/gin-gonic/gin"
 )
@@ -13,6 +14,11 @@ func main() {
 	defer database.DB.Close()
 
 	r := gin.Default()
+
+	r.LoadHTMLGlob("templates/*")
+
+	r.GET("/", handlers.ShowHomePage)
+	r.GET("/login", handlers.ShowLoginPage)
 
 	// Публичные маршруты
 	r.POST("/register", handlers.Register)
@@ -35,5 +41,8 @@ func main() {
 		adminGroup.DELETE("/supplies/:id", handlers.DeleteSupply)
 	}
 
-	r.Run(":8080")
+	if err := r.Run(":8080"); err != nil {
+		log.Fatalf("Ошибка запуска сервера: %v", err)
+	}
+
 }
