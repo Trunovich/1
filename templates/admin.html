@@ -148,7 +148,9 @@
     async function deleteLocation(btn) {
         if (!confirm('Удалить этот водоем?')) return;
         const res = await fetch('/admin/locations/' + btn.dataset.id, { method: 'DELETE' });
-        if (res.ok) window.location.reload(); else alert('Ошибка удаления');
+        const data = await res.json().catch(()=>({}));
+        if (res.ok) window.location.reload(); 
+        else alert(data.error || 'Ошибка удаления');
     }
 
     document.getElementById('addSupplyForm').onsubmit = async (e) => {
@@ -161,7 +163,9 @@
     async function deleteSupply(btn) {
         if (!confirm('Удалить этот товар?')) return;
         const res = await fetch('/admin/supplies/' + btn.dataset.id, { method: 'DELETE' });
-        if (res.ok) window.location.reload(); else alert('Ошибка удаления');
+        const data = await res.json().catch(()=>({}));
+        if (res.ok) window.location.reload(); 
+        else alert(data.error || 'Ошибка удаления');
     }
 
     function logout() {

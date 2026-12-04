@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"1lab/database"
 	"1lab/models"
@@ -75,9 +76,19 @@ func UpdateLocation(c *gin.Context) {
 		return
 	}
 
-	_, err = database.DB.Exec("UPDATE locations SET name = ?, description = ?, price = ? WHERE id = ?", name, description, price, id)
+	res, err := database.DB.Exec("UPDATE locations SET name = ?, description = ?, price = ? WHERE id = ?", name, description, price, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка обновления водоема"})
+		return
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки результата обновления"})
+		return
+	}
+	if affected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Водоем не найден"})
 		return
 	}
 
@@ -88,9 +99,22 @@ func UpdateLocation(c *gin.Context) {
 func DeleteLocation(c *gin.Context) {
 	id := c.Param("id")
 
-	_, err := database.DB.Exec("DELETE FROM locations WHERE id = ?", id)
+	res, err := database.DB.Exec("DELETE FROM locations WHERE id = ?", id)
 	if err != nil {
+		if strings.Contains(strings.ToUpper(err.Error()), "FOREIGN KEY") {
+			c.JSON(http.StatusConflict, gin.H{"error": "Нельзя удалять водоем на который оформлены путевки"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось удалить водоем"})
+		return
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки результата удаления"})
+		return
+	}
+	if affected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Водоем не найден"})
 		return
 	}
 
@@ -165,9 +189,19 @@ func UpdateSupply(c *gin.Context) {
 		return
 	}
 
-	_, err := database.DB.Exec("UPDATE supplies SET name = ?, price = ?, stock = ? WHERE id = ?", name, price, stock, id)
+	res, err := database.DB.Exec("UPDATE supplies SET name = ?, price = ?, stock = ? WHERE id = ?", name, price, stock, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка обновления расходника"})
+		return
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки результата обновления"})
+		return
+	}
+	if affected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Рассходник не найден"})
 		return
 	}
 
@@ -178,9 +212,23 @@ func UpdateSupply(c *gin.Context) {
 func DeleteSupply(c *gin.Context) {
 	id := c.Param("id")
 
-	_, err := database.DB.Exec("DELETE FROM supplies WHERE id = ?", id)
+	res, err := database.DB.Exec("DELETE FROM supplies WHERE id = ?", id)
 	if err != nil {
+		if strings.Contains(strings.ToUpper(err.Error()), "FOREIGN KEY") {
+			c.JSON(http.StatusConflict, gin.H{"error": "Нельзя удалить расходник, который уже оформлен"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось удалить расходник"})
+		return
+	}
+
+	affected, err := res.RowsAffected()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Ошибка проверки результата удаления"})
+		return
+	}
+	if affected == 0 {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Расходник не найден"})
 		return
 	}
 
