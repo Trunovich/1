@@ -7,6 +7,7 @@ import (
 
 	"1lab/database"
 	"1lab/models"
+	"1lab/session"
 
 	"github.com/gin-gonic/gin"
 )
@@ -36,7 +37,12 @@ func getCurrentUser(c *gin.Context) (isLoggedIn bool, userID string, username st
 	if err != nil || cookie == "" {
 		return false, "", "", "", ""
 	}
-	parts := strings.Split(cookie, ":")
+	payload, ok := session.Verify(cookie)
+	if !ok {
+		return false, "", "", "", ""
+	}
+
+	parts := strings.Split(payload, ":")
 	if len(parts) != 2 {
 		return false, "", "", "", ""
 	}

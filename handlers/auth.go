@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"1lab/database"
+	"1lab/session"
 	"database/sql"
 	"fmt"
 	"net/http"
@@ -62,7 +63,6 @@ func checkPasswordHash(password, hash string) bool {
 	return err == nil
 }
 
-// Login обрабатывает вход пользователя и устанавливает куки
 func Login(c *gin.Context) {
 	username := strings.TrimSpace(c.PostForm("username"))
 	password := c.PostForm("password")
@@ -83,10 +83,9 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	// Устанавливаем куки на 24 часа (86400 секунд)
-	// Формат значения: "id:role" (например, "1:client" или "2:admin")
-	cookieValue := fmt.Sprintf("%d:%s", id, role)
-	c.SetCookie("session_user", cookieValue, 86400, "/", "", false, true)
+	payload := fmt.Sprintf("%d:%s", id, role)
+	signetCookie := session.Sign(payload)
+	c.SetCookie("session_user", signetCookie, 86400, "/", "", false, true)
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Вход выполнен успешно!",
